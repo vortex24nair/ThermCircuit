@@ -338,3 +338,54 @@ def test_check_limits_change_status():
     assert bi.status == "PASS"
     m2 = run({**base, "checks": {"biot_lumped": bi.value / 2}})
     assert [c for c in m2.log.items if c.check.startswith("lumped body")][0].status == "FAIL"
+
+
+def test_netlist_reproduces_solution_patch_level(tmp_path):
+    """Solving the written netlist (R, I and V sources) recovers every group
+    temperature, including paths written as fixed heat flows."""
+    from thermcircuit.circuit import reduce, _netlist
+    import re
+    blk = trimesh.creation.box((0.1, 0.06, 0.03))
+    m = run({"bodies": [{"name": "b", "mesh": blk, "material": "steel_carbon", "emissivity": 0.8, "method": "tet"}],
+             "environment": {"air_temperature": 300},
+             "loads": [{"region": {"min": [-1, -1, 0.0149], "max": [-0.02, 1, 1]}, "power": 10.0}],
+             "discretisation": {"facet_size": 0.01, "initial_node_size": 0.03}})
+    D = reduce(m, "patch")
+    f = tmp_path / "c.cir"
+    _netlist(D, str(f), "patch")
+    names = {}
+    def idx(n):
+        if n not in names:
+            names[n] = len(names)
+        return names[n]
+    Rs, Is, Vs = [], [], {}
+    for line in f.read_text().splitlines():
+        line = line.split(";")[0].strip()
+        if not line or line.startswith("*") or line.startswith("."):
+            continue
+        t = line.split()
+        if t[0].startswith("R"):
+            Rs.append((t[1], t[2], float(t[3])))
+        elif t[0].startswith("I"):
+            Is.append((t[1], t[2], float(t[3])))
+        elif t[0].startswith("V"):
+            Vs[t[1]] = float(t[3])
+    nodes = sorted({x for r in Rs for x in r[:2]} | {x for i in Is for x in i[:2]} - {"0"})
+    unk = [n for n in nodes if n not in Vs and n != "0"]
+    ui = {n: k for k, n in enumerate(unk)}
+    A = np.zeros((len(unk), len(unk))); rhs = np.zeros(len(unk))
+    for a, b, R in Rs:
+        for p_, q_ in ((a, b), (b, a)):
+            if p_ in ui:
+                A[ui[p_], ui[p_]] += 1 / R
+                if q_ in ui: A[ui[p_], ui[q_]] -= 1 / R
+                else: rhs[ui[p_]] += Vs.get(q_, 0.0) / R
+    for a, b, I in Is:          # current I flows out of node a, into node b
+        if a in ui: rhs[ui[a]] -= I
+        if b in ui: rhs[ui[b]] += I
+    T = np.linalg.solve(A, rhs)
+    n_if = sum(1 for a, b, _ in Is if a != "0")
+    assert n_if > 0          # the case really contains fixed-flow paths
+    for g in range(len(D["names"])):
+        assert abs(T[ui[f"N{g}"]] - D["T"][g]) < 1e-3
+    assert len(D["edges"]) > 3

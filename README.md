@@ -66,7 +66,7 @@ Check the installation:
 
 ```bash
 python -m pip install -e ".[dev]"     # adds pytest and manifold3d (for the example geometry)
-python -m pytest -q tests/            # 21 tests, ~30 s
+python -m pytest -q tests/            # 22 tests, ~30 s
 python tests/benchmarks.py            # prints the validation table of section 14
 ```
 
@@ -488,7 +488,7 @@ Every assumption is either **checked** (PASS / WARN / FAIL, with the limit you c
 | 26 | transient: nodes equilibrate internally | node diffusion time L²/α vs time step and period | WARN / FAIL | – (uses your dt) |
 | 27 | BEM integration accurate | solid-angle identity, symmetry | WARN | – |
 | 28 | tet mesh represents the body | volume and surface-vertex preservation | WARN | – |
-| 29 | equivalent circuits | exact at the solved state (they reproduce its temperatures and flows); a drawing may omit weak paths, which the caption reports | – | – |
+| 29 | equivalent circuits | the netlist is exact at the solved state (secant resistances plus fixed heat-flow sources, verified by a test); drawings omit weak paths, which the caption reports; not valid for other loads without re-solving | – | – |
 
 Changing a limit is reported as USER ("assumption-check limits changed"), so a report always shows when the defaults were relaxed.
 
@@ -522,7 +522,11 @@ T_a   = area-weighted mean node temperature of group a
 R_ab  = (T_a − T_b) / Q_ab      [K/W]
 ```
 
-The drawn circuit therefore reproduces the solved temperatures and heat flows exactly, with radiation shown as its linearised resistance at that state. Colours: conduction black, contact brown, radiation between groups orange, convection to the AIR rail blue, radiation to the ENV rail pink. Heat loads are current sources and fixed temperatures are voltage sources; optionally each group's capacity is a capacitor to ground. For readability, each group keeps its 3 strongest paths carrying more than 1% of the largest flow, and the caption counts what was omitted. **`circuit_<level>.cir`** is a SPICE-style netlist with every path (volts = kelvin, amps = watts, ohms = K/W, farads = J/K), ready for a circuit simulator or a system model. Body level is always readable. Patch level suits up to about a dozen patches; a single heat sink with 30 coupled patches gives a dense drawing, so use the netlist there. Node level is limited to 60 nodes.
+**Exactness.** The complete equivalent circuit, written to **`circuit_<level>.cir`**, reproduces the solved temperatures and heat flows exactly; a test solves the netlist and recovers every group temperature. Each resistance is a **secant value at the solved state**, R = ΔT/Q, radiation included. It is a snapshot of that operating point, not a model that stays valid when loads change, so re-solve ThermCircuit for a new case. A group is not isothermal, so heat can flow between two groups *against* the difference of their mean temperatures. This is rare at body level but common at patch level inside one solid: on the heat-sink example it is 213 of 453 patch paths. Such a path would need a negative resistance, so it is written as a **fixed heat-flow source** instead, which keeps the equivalent exact.
+
+**The netlist** is SPICE-style (volts = kelvin, amps = watts, ohms = K/W, farads = J/K, node 0 = 0 K), for a circuit simulator or a system model.
+
+**The drawing.** Colours: conduction black, contact brown, radiation between groups orange, convection to the AIR rail blue, radiation to the ENV rail pink. Heat loads and fixed heat flows are current sources; fixed temperatures are voltage sources; optionally each group's capacity is a capacitor to ground. For readability, each group keeps only its 3 strongest paths carrying more than 1% of the largest flow, and the caption counts what was left out. **The drawing alone therefore does not balance; the netlist does.** Body level is readable for a handful of bodies. Patch level suits up to about a dozen patches; a single heat sink with 30 coupled patches gives a dense drawing, so use the netlist there. Node level is limited to 60 nodes.
 
 ### All files in `<case>_results/`
 
@@ -629,7 +633,7 @@ Analytic benchmarks (`python tests/benchmarks.py`; also asserted in `pytest test
 | radiating block in vacuum | 455.6 K | 455.6 K | 0.00% | 1 | 0.4 |
 | vertical plate natural convection h | 5.395 W/m²K | 5.395 W/m²K | 0.00% | 98 | 0.7 |
 
-The suite of 21 tests also covers:
+The suite of 22 tests also covers:
 
 - view factor of aligned parallel unit squares (exact 0.19982; Monte Carlo within 4σ);
 - open-sheet extrusion; mitred folds and contact area;
@@ -640,7 +644,7 @@ The suite of 21 tests also covers:
 - `assume_lumped` skipping the Biot check;
 - changed check limits changing a status;
 - FAILs for close horizontal plates, windward and leeward faces, and a WARN for bluff leading edges;
-- the equivalent-circuit heat balance and netlist;
+- the equivalent-circuit heat balance, and a netlist solve that reproduces every group temperature (including fixed heat-flow paths);
 - profile output;
 - the CFD comparison fed with the model's own solution;
 - the GUI back end round-tripping a case.
@@ -784,6 +788,7 @@ eq = reduce(m, "body")                        # equivalent circuit: group temper
 - **Contact conductance** is always an input and often the dominant uncertainty, so read the sensitivity table.
 - **User lumped regions, `assume_lumped` and relaxed limits** are your decisions. They are reported as USER and not verified.
 - **The fine verification model checks discretisation, not physics.** It uses the same correlations as the network.
+- **Thermal circuits** are equivalents of one solved state (secant resistances). They are not predictive for other loads, and patch- or node-level circuits of one solid contain fixed heat-flow sources wherever heat runs against the mean temperature difference.
 - **The GUI** runs one solve at a time per server and shows the last run's results until the next run.
 
 ---

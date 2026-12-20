@@ -8,9 +8,12 @@ Every element is an *equivalent* at the solved operating point:
     group temperature:          T_a = area-weighted mean of its node temperatures
     equivalent resistance:      R_ab = (T_a - T_b) / Q_ab   [K/W]
 
-so the drawn circuit reproduces the solved temperatures and heat flows
-exactly.  Radiation is shown as its linearised resistance at those
-temperatures.  Convection goes to the AIR node (T_air), radiation to the
+so the *complete* equivalent (the netlist) reproduces the solved temperatures
+and heat flows exactly.  R is a secant value at that state (radiation included),
+not a model that stays valid when loads change.  Because a group is not
+isothermal, heat can flow between two groups against the difference of their
+mean temperatures (R_ab would be negative); such a path is written as a fixed
+heat-flow source instead of a resistor, which keeps the equivalent exact.  Convection goes to the AIR node (T_air), radiation to the
 environment to the ENV node (T_env).  Heat loads are current sources;
 fixed temperatures are voltage sources; optionally each group's heat capacity
 is a capacitor to ground (for transient use).  Paths carrying less than
@@ -184,6 +187,12 @@ def draw(model, level, outdir, capacitors=False, min_fraction=0.01, celsius=True
             o = nrm * (1.3 * ((k + 1) // 2) * (1 if k % 2 else -1)) if k else np.zeros(2)
             col = COLORS[kind]
             lab = rlabel(D["T"][a] - D["T"][b], q)
+            if (D["T"][a] - D["T"][b]) * q <= 0 and abs(q) > 1e-15:
+                # flow against the group-mean difference: fixed heat-flow source
+                src, dst = (pa, pb) if q > 0 else (pb, pa)
+                d += elm.SourceI().endpoints(tuple(src), tuple(dst)).color(col) \
+                    .label(f"{abs(q):.3g} W\n(fixed flow)", fontsize=7)
+                continue
             if k:
                 d += elm.Line().endpoints(tuple(pa), tuple(pa + o + 0.35 * t / max(np.linalg.norm(t), 1e-9))).color(col)
                 d += elm.Resistor().endpoints(tuple(pa + o + 0.35 * t / max(np.linalg.norm(t), 1e-9)),
@@ -239,7 +248,8 @@ def draw(model, level, outdir, capacitors=False, min_fraction=0.01, celsius=True
                 d += elm.Ground().at(base)
             d += elm.Dot(radius=0.14).at((x, y)).label(f"{D['names'][g]}\n{D['T'][g] - off:.2f} {tu}",
                                                         loc="top", fontsize=9, ofst=0.25)
-        cap = (f"ThermCircuit equivalent circuit ({level} level) at the solved state. "
+        cap = (f"ThermCircuit equivalent circuit ({level} level) at the solved state (secant resistances; "
+               f"circles between nodes are fixed heat flows that run against the mean temperature difference). "
                f"Black: conduction, brown: contact, orange: radiation (linearised), blue: convection, "
                f"pink: radiation to environment."
                + (f"  {dropped} weaker paths omitted for readability (each node keeps its {per_node} strongest paths "
@@ -258,8 +268,10 @@ def _netlist(D, path, level):
     """SPICE-style netlist of the equivalent circuit: voltage = temperature (K),
     current = heat (W), R in K/W, C in J/K.  Node 0 = 0 K reference."""
     names = [f"N{i}" for i in range(len(D["names"]))]
-    L = [f"* ThermCircuit equivalent thermal circuit, {level} level (linearised at the solved state)",
-         "* volts = kelvin, amps = watts, ohms = K/W, farads = J/K; node 0 is the 0 K reference"]
+    L = [f"* ThermCircuit equivalent thermal circuit, {level} level, exact at the solved state",
+         "* volts = kelvin, amps = watts, ohms = K/W, farads = J/K; node 0 is the 0 K reference",
+         "* R = dT/Q are secant values at this state (re-solve ThermCircuit if loads change);",
+         "* IF sources are heat flows that run against the group-mean temperature difference"]
     for i, nm in enumerate(D["names"]):
         L.append(f"* {names[i]} = {nm}  (T = {D['T'][i]:.4f} K)")
     L.append(f"VAIR AIR 0 {D['T_air']:.4f}")
@@ -267,9 +279,13 @@ def _netlist(D, path, level):
     k = 0
     for (a, b, kind), q in sorted(D["edges"].items()):
         dT = D["T"][a] - D["T"][b]
-        if abs(q) > 1e-15 and dT / q > 0:
-            k += 1
+        if abs(q) <= 1e-15:
+            continue
+        k += 1
+        if dT * q > 0:
             L.append(f"R{k} {names[a]} {names[b]} {dT / q:.6g}  ; {kind}, {q:.4g} W")
+        else:   # heat flows against the group-mean difference: fixed flow from a to b
+            L.append(f"IF{k} {names[a]} {names[b]} {q:.6g}  ; {kind}, fixed heat flow (dT = {dT:.4g} K)")
     for g in range(len(names)):
         for ref, Q, Tref, kind in (("AIR", D["Qconv"][g], D["T_air"], "convection"),
                                    ("ENV", D["Qenv"][g], D["T_env"], "radiation")):
