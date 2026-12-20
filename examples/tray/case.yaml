@@ -1,0 +1,31 @@
+# Sheet-metal tray with a 8 W module, 2 m/s air along the tray.
+units: mm
+environment:
+  air_temperature: 300.0
+  gravity: [0, 0, -9.81]
+  flow_velocity: [2.0, 0, 0]      # m/s, along +x
+bodies:
+  - name: tray
+    mesh: tray_midsurface.stl      # open surface = mid-surface of the sheet
+    thickness: 1.5                 # mm (required for open surfaces)
+    material: aluminium_6061
+    emissivity: 0.1                # bare aluminium
+  - name: module
+    mesh: module.stl
+    material: aluminium_6061
+    emissivity: 0.9
+contacts:
+  - bodies: [module, tray]
+    conductance: 2000              # W/m^2K, screwed joint with thermal pad
+loads:
+  - body: module
+    power: 8.0
+discretisation:
+  facet_size: 5.0
+outputs:
+  profiles:
+    - name: along_floor          # line on the floor's underside, through the module footprint
+      start: [-100, 0, -0.75]
+      end: [100, 0, -0.75]
+      body: tray                 # only the tray's facets
+  circuits: [body, patch]

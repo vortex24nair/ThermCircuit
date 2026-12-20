@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ThermCircuit</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%234ea1ff%22/%3E%3C/svg%3E">
+<script type="importmap">
+{ "imports": {
+    "three": "/static/vendor/three.module.js",
+    "three/addons/OrbitControls.js": "/static/vendor/OrbitControls.js",
+    "three-mesh-bvh": "/static/vendor/three-mesh-bvh.module.js"
+} }
+</script>
+</head>
+<body>
+<header>
+  <div class="brand">Therm<b>Circuit</b></div>
+  <div id="casePath" class="muted"></div>
+  <div class="spacer"></div>
+  <button id="btnGeom" title="Rebuild the facet mesh and patches from the current bodies">Load geometry</button>
+  <button id="btnSave">Save case</button>
+  <label class="chk"><input type="checkbox" id="optSens" checked> sensitivity</label>
+  <label class="chk"><input type="checkbox" id="optTr"> transient</label>
+  <span id="trBox" class="hidden">
+    <input id="trEnd" type="number" value="3600" title="end time, s"> s,
+    dt <input id="trDt" type="number" value="10" title="time step, s"> s
+  </span>
+  <button id="btnRun" class="primary">Run ▶</button>
+  <span id="status" class="pill idle">idle</span>
+</header>
+
+<main>
+  <aside id="left">
+    <nav class="tabs">
+      <button data-tab="setup" class="active">Setup</button>
+      <button data-tab="bcs">Boundary conditions</button>
+      <button data-tab="outputs">Outputs</button>
+      <button data-tab="results">Results</button>
+    </nav>
+    <section id="tab-setup" class="tab active"></section>
+    <section id="tab-bcs" class="tab"></section>
+    <section id="tab-outputs" class="tab"></section>
+    <section id="tab-results" class="tab"><p class="muted">Run the model to see results.</p></section>
+  </aside>
+
+  <div id="viewport">
+    <canvas id="c"></canvas>
+    <div id="viewbar">
+      <select id="colorMode">
+        <option value="body">Colour: bodies</option>
+        <option value="patch">Colour: patches</option>
+        <option value="bc">Colour: boundary conditions</option>
+        <option value="Tnode" disabled>Colour: temperature (nodes)</option>
+        <option value="Tfine" disabled>Colour: temperature (facets, fine)</option>
+        <option value="h" disabled>Colour: convection h</option>
+        <option value="node" disabled>Colour: network nodes</option>
+        <option value="valid" disabled>Colour: validity checks</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="optPatchEdges" checked> patch outlines</label>
+      <label class="chk"><input type="checkbox" id="optNodeEdges"> node outlines</label>
+      <label class="chk"><input type="checkbox" id="optCelsius"> °C</label>
+      <button id="btnFit" title="Fit view">⤢</button>
+    </div>
+    <div id="pickHint" class="hidden"></div>
+    <div id="legend" class="hidden"></div>
+    <div id="busy" class="hidden"><div class="spinner"></div><span id="busyText">working…</span></div>
+  </div>
+
+  <aside id="right">
+    <h3>Inspector</h3>
+    <div id="inspector" class="muted">Click a surface.</div>
+    <h3>Log</h3>
+    <pre id="log"></pre>
+  </aside>
+</main>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

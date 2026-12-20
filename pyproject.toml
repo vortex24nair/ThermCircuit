@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "thermcircuit"
+version = "0.2.0"
+description = "Thermal circuits (lumped networks of conduction, radiation and convection) from 3D surface meshes, with automatic validity checks and a 3D GUI"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+keywords = ["heat transfer", "thermal network", "lumped parameter", "radiation", "view factor", "CFD validation"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "trimesh>=4.0",
+  "rtree",
+  "tetgen>=0.6",
+  "pyyaml",
+  "matplotlib>=3.6",
+  "schemdraw>=0.16",
+  # fast ray tracing (Intel Embree); there is no embreex wheel for Apple-silicon Macs,
+  # where Open3D's Embree ray caster is used instead
+  "embreex; sys_platform != 'darwin' or platform_machine != 'arm64'",
+  "open3d; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "manifold3d"]
+
+[project.scripts]
+thermcircuit = "thermcircuit.cli:main"
+
+[project.urls]
+Documentation = "https://github.com/YOUR-USER/ThermCircuit#readme"
+
+[tool.setuptools]
+packages = ["thermcircuit", "thermcircuit.gui"]
+
+[tool.setuptools.package-data]
+"thermcircuit.gui" = ["static/*.html", "static/*.css", "static/*.js", "static/vendor/*"]

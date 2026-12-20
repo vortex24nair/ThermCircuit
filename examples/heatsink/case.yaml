@@ -1,0 +1,31 @@
+# Aluminium heat sink, vertical, natural convection + radiation in still air.
+units: mm
+environment:
+  air_temperature: 298.15        # K
+  gravity: [0, 0, -9.81]         # fins and base are vertical -> open vertical channels
+bodies:
+  - name: heatsink
+    mesh: heatsink.stl
+    material: aluminium_6061
+    emissivity: 0.85             # black anodised
+    method: auto
+loads:
+  # 20 x 20 mm device footprint in the middle of the flat back face (y = -2.5 mm)
+  - body: heatsink
+    region: {min: [-10, -3, -10], max: [10, -2, 10]}
+    power: 15.0                  # W
+discretisation:
+  facet_size: 3.0                # mm
+  max_iterations: 5
+radiation:
+  rays: 2000000
+outputs:
+  profiles:
+    - name: back_face_vertical     # up the flat back face, through the heated footprint
+      start: [0, -2.5, -40]
+      end: [0, -2.5, 40]
+      body: heatsink
+    - name: across_fin_tips        # across the fin tips (y = 32.5 mm), half height
+      start: [-30, 32.5, 0]
+      end: [30, 32.5, 0]
+  circuits: [body]
