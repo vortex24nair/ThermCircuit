@@ -49,7 +49,7 @@ Requires **Python 3.10 or newer** (tested on 3.12 and 3.13). From the project fo
 
 ```bash
 python -m pip install -e .            # or, once it is on GitHub:
-python -m pip install git+https://github.com/YOUR-USER/ThermCircuit.git
+python -m pip install git+https://github.com/vortex24nair/ThermCircuit.git
 ```
 
 Dependencies are installed automatically: numpy, scipy, trimesh, rtree, tetgen, pyyaml, matplotlib, schemdraw, and a fast ray tracer.
