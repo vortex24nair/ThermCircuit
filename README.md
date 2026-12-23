@@ -23,8 +23,8 @@ It is built for quick approximations, design trade studies, and independent chec
 ## Contents
 
 1. [Installation](#1-installation)
-2. [Putting the project on GitHub](#2-putting-the-project-on-github)
-3. [Quick start](#3-quick-start)
+2. [Quick start: run the examples](#2-quick-start-run-the-examples)
+3. [Using your own geometry](#3-using-your-own-geometry)
 4. [Step by step: the 3D GUI](#4-step-by-step-the-3d-gui)
 5. [Step by step: case file and command line](#5-step-by-step-case-file-and-command-line)
 6. [How it works](#6-how-it-works)
@@ -45,65 +45,96 @@ It is built for quick approximations, design trade studies, and independent chec
 
 ## 1. Installation
 
-Requires **Python 3.10 or newer** (tested on 3.12 and 3.13). From the project folder:
+You need **Python 3.10 or newer** (tested on 3.12 and 3.13) and **git**. Check with `python3 --version` and `git --version`.
+
+**1. Download the code**
 
 ```bash
-python -m pip install -e .            # or, once it is on GitHub:
-python -m pip install git+https://github.com/vortex24nair/ThermCircuit.git
+git clone https://github.com/vortex24nair/ThermCircuit.git
+cd ThermCircuit
 ```
 
-Dependencies are installed automatically: numpy, scipy, trimesh, rtree, tetgen, pyyaml, matplotlib, schemdraw, and a fast ray tracer.
+**2. Create a virtual environment** (keeps ThermCircuit's packages separate from the rest of your system)
+
+macOS / Linux:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Windows (PowerShell):
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+Your prompt now starts with `(.venv)`. Activate it again in every new terminal before using ThermCircuit.
+
+**3. Install**
+
+```bash
+python -m pip install -e ".[dev]"
+```
+
+This installs ThermCircuit and the `thermcircuit` command, plus everything it needs: numpy, scipy, trimesh, rtree, tetgen, pyyaml, matplotlib, schemdraw and a fast ray tracer. The `[dev]` part also adds pytest (to run the tests) and manifold3d (to regenerate the example geometry). The first install takes a few minutes; on Apple-silicon Macs it downloads Open3D (about 55 MB).
+
+**4. Check it works**
+
+```bash
+thermcircuit --help
+python -m pytest -q tests/
+```
+
+The tests (22 of them) take about 30 s and should all pass. `python tests/benchmarks.py` prints the validation table of section 14.
+
+**Ray tracer by platform** (installed automatically):
 
 | platform | ray tracer used | notes |
 |---|---|---|
 | Windows, Linux, Intel Mac | Intel Embree via `embreex` | about 6 million rays/s on 2 cores |
-| Apple-silicon Mac (M1–M4) | Intel Embree via `open3d` | `embreex` has no wheel for arm64, so `open3d` is installed instead |
+| Apple-silicon Mac (M1–M4) | Intel Embree via `open3d` | `embreex` has no wheel for arm64, so `open3d` is used instead |
 | anything else | trimesh's pure-Python ray caster | works, but 100–1000× slower; a WARN appears in the report |
 
 The backend in use is listed in every report ("ray-tracing backend"). The GUI needs nothing extra: three.js and three-mesh-bvh are bundled, so it works offline.
 
-Check the installation:
+**Program only, without the examples and tests:** `python -m pip install git+https://github.com/vortex24nair/ThermCircuit.git`
 
-```bash
-python -m pip install -e ".[dev]"     # adds pytest and manifold3d (for the example geometry)
-python -m pytest -q tests/            # 22 tests, ~30 s
-python tests/benchmarks.py            # prints the validation table of section 14
-```
+**Troubleshooting**
 
----
-
-## 2. Putting the project on GitHub
-
-GitHub does not unpack zip files, so upload the **contents** of the folder, not the zip.
-
-```bash
-unzip ThermCircuit.zip && cd ThermCircuit
-git init && git add . && git commit -m "ThermCircuit"
-git branch -M main
-git remote add origin https://github.com/YOUR-USER/ThermCircuit.git     # create the empty repo on GitHub first
-git push -u origin main
-```
-
-What is included:
-
-- `thermcircuit/`: the package. `thermcircuit/gui/static/` holds the web GUI, with three.js vendored under `vendor/` together with its MIT licences.
-- `examples/heatsink`, `examples/tray`: meshes, case files and the scripts that generate the meshes.
-- `tests/`: the validation suite.
-- `docs/`: the images used in this README. They are referenced with relative paths, so they render on GitHub.
-- `.github/workflows/tests.yml`: GitHub Actions runs the tests on Linux, Windows and macOS (Python 3.11 and 3.12) on every push.
-- `pyproject.toml`, `LICENSE` (MIT), `.gitignore`. Result folders (`*_results/`) are ignored.
-
-After pushing, replace `YOUR-USER` in `pyproject.toml` and in this README with your GitHub user name.
+| problem | fix |
+|---|---|
+| `command not found: thermcircuit` | activate the virtual environment (`source .venv/bin/activate`) or reinstall with step 3 |
+| `unrecognized arguments` or `command not found: #` | paste one command per line, without any text after it; replace placeholders such as `path/to/...` with real paths |
+| `can't open file ... case.yaml` | run the command from the folder that contains the case, or give the full path to it |
+| the GUI does not open a browser | open http://127.0.0.1:8765/ yourself; use `--port 8766` if that port is busy |
+| `pip` warns that a new release is available | harmless; ignore it or run `python -m pip install --upgrade pip` |
 
 ---
 
-## 3. Quick start
+## 2. Quick start: run the examples
+
+Two ready-to-run examples are included, with their meshes:
+
+- `examples/heatsink`: an aluminium heat sink (vertical fins, 15 W) in still air;
+- `examples/tray`: a sheet-metal tray with an 8 W module bolted on, in 2 m/s air.
+
+From the `ThermCircuit` folder, with the virtual environment active:
+
+**Open the 3D GUI**
+
+```bash
+thermcircuit gui examples/heatsink/case.yaml
+```
+
+Your browser opens with the heat sink loaded. Press **Run ▶**, then explore the results (section 4 walks through every tab). Press Ctrl+C in the terminal to stop the GUI.
+
+**Or run from the command line**
 
 ```bash
 cd examples/heatsink
-python make_geometry.py                          # writes heatsink.stl (needs manifold3d, in [dev])
-thermcircuit case.yaml --transient 3600 30       # command line
-thermcircuit gui case.yaml                       # or the 3D GUI in your browser
+thermcircuit case.yaml --transient 3600 30
 ```
 
 ```
@@ -112,17 +143,39 @@ T max 337.07 K (63.92 C) | 434 nodes | 11.7 s | checks: WARN 2, USER 5, PASS 119
 results in case_results/ (report.md)
 ```
 
-Results go to `case_results/`: `report.md`, figures, CSV tables, the network, and `result.vtk` for ParaView.
+The results are in `examples/heatsink/case_results/`: open `report.md` first. The folder also holds the figures, CSV tables, the network, and `result.vtk` for ParaView. `--transient 3600 30` adds a one-hour warm-up with 30 s steps; leave it out for steady state only.
+
+The example meshes are already in the repository. `python make_geometry.py` in an example folder only regenerates them.
+
+---
+
+## 3. Using your own geometry
+
+1. **Export one mesh per body** (STL, OBJ, PLY, …). Solids must be closed (watertight). Sheet-metal parts can be single open surfaces, given a thickness. Bodies may touch (touching faces become contacts) but must not overlap. Use one length unit for all files.
+2. **Start a new case in the GUI** by pointing it at a folder; a `case.yaml` is created there:
+
+   ```bash
+   thermcircuit gui ~/Desktop/my_part
+   ```
+
+   In the **Setup** tab, add your meshes (*add body from file…* or *upload mesh…*). Set units, materials and environment, then click surfaces to apply loads and boundary conditions (section 4). **Save case** writes the YAML file.
+3. **Or write the case file by hand** (section 5 has a complete example, section 15 every option) and run it:
+
+   ```bash
+   thermcircuit my_case.yaml
+   ```
+
+A case saved from the GUI runs unchanged on the command line, and the reverse.
 
 ---
 
 ## 4. Step by step: the 3D GUI
 
 ```bash
-thermcircuit gui path/to/case.yaml      # an existing case
-thermcircuit gui path/to/folder         # a new case: case.yaml is created in that folder
-# options: --port 8765  --no-browser  --host 127.0.0.1
+thermcircuit gui examples/heatsink/case.yaml
 ```
+
+Give it the path to an existing case file, as above, or to a folder for a new case (`case.yaml` is created there), for example `thermcircuit gui ~/Desktop/my_part`. Options: `--port 8765`, `--no-browser`, `--host 127.0.0.1`.
 
 A local server starts (Python standard library, bound to your machine only) and the GUI opens in your browser. **All computation runs in Python on your machine**, the same code as the command line. The browser only draws the facet mesh (WebGL) and edits the case.
 
@@ -192,7 +245,7 @@ Graphics cost scales with **facets**, not network nodes, and WebGL handles a few
 
 ## 5. Step by step: case file and command line
 
-The tray example (`examples/tray`) has a sheet-metal U-tray, given as an open mid-surface, with an 8 W module screwed onto it, in 2 m/s air.
+This walks through the tray example (`examples/tray`). It has a sheet-metal U-tray, given as an open mid-surface, with an 8 W module screwed onto it, in 2 m/s air.
 
 **1. Prepare meshes.** Export one mesh per body. Solids must be closed (watertight). Thin sheets can be single open surfaces; give them a `thickness`. Bodies must not overlap, but may touch, and touching faces become contacts. Keep the lengths of all files in one unit.
 
@@ -231,11 +284,17 @@ outputs:
 
 **3. Run**
 
+From `examples/tray`:
+
 ```bash
-thermcircuit case.yaml                       # steady state + sensitivity study
-thermcircuit case.yaml --transient 1800 10   # also a transient from air temperature (end time, step in s)
-thermcircuit case.yaml --compare cfd.csv     # also compare with CFD surface temperatures (section 7.12)
+thermcircuit case.yaml
 ```
+
+That runs the steady state and the sensitivity study. Add options as needed:
+
+- `--transient 1800 10`: also a transient from air temperature (end time and step, in s);
+- `--compare cfd.csv`: also compare with CFD surface temperatures (section 7.12);
+- `--no-sensitivity`, `--quiet`, `-o OUTPUT_FOLDER`.
 
 **4. Read the results** in `case_results/report.md`:
 
@@ -790,6 +849,12 @@ eq = reduce(m, "body")                        # equivalent circuit: group temper
 - **The fine verification model checks discretisation, not physics.** It uses the same correlations as the network.
 - **Thermal circuits** are equivalents of one solved state (secant resistances). They are not predictive for other loads, and patch- or node-level circuits of one solid contain fixed heat-flow sources wherever heat runs against the mean temperature difference.
 - **The GUI** runs one solve at a time per server and shows the last run's results until the next run.
+
+---
+
+## Questions, bugs and contributions
+
+Please report bugs or ask questions in the [GitHub issues](https://github.com/vortex24nair/ThermCircuit/issues). Include your case file, the mesh if you can share it, and the `report.md` or error message. Pull requests are welcome; run `python -m pytest -q tests/` before submitting.
 
 ---
 
